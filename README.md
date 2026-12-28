@@ -176,7 +176,7 @@ Good to know:
 
 | In your terminal | There | You see |
 | --- | --- | --- |
-| nvm, pyenv, Go or Homebrew is in PATH | cron has only `/usr/bin:/bin` | `command not found`, exit 127 |
+| nvm, pyenv, Bun, Deno, a conda environment, Go or Homebrew is in PATH | cron has only `/usr/bin:/bin` | `command not found`, exit 127 |
 | You are in the project folder | cron starts in your home folder, CI at the top of the checkout | `No such file or directory` |
 | bash or zsh runs it | cron uses `sh`, which is dash on Debian and Ubuntu | `[[: not found`, `unexpected operator` |
 | Your local time zone | CI machines use UTC | dates off by a day |

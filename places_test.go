@@ -257,8 +257,29 @@ func TestWhereVariablesComeFrom(t *testing.T) {
 	}
 }
 
+func TestManagerStartupHints(t *testing.T) {
+	for _, c := range []struct{ dir, setup string }{
+		{".bun/bin", "export BUN_INSTALL=\"$HOME/.bun\"\nexport PATH=\"$BUN_INSTALL/bin:$PATH\""},
+		{".deno/bin", "export DENO_INSTALL=\"$HOME/.deno\"\nexport PATH=\"$DENO_INSTALL/bin:$PATH\""},
+		{"miniconda3/envs/3.12/bin", "conda activate 3.12"},
+	} {
+		b := newBox(t)
+		b.write(".bashrc", "# tools\n"+c.setup+"\n")
+		dir := filepath.Join(b.dir, c.dir)
+		good := Context{Env: map[string]string{"HOME": b.dir, "SHELL": "/bin/bash"}}
+		if got := whereSet(Factor{Kind: "env", Name: "PATH", Add: []string{dir}}, good); got != "~/.bashrc line 2" {
+			t.Errorf("%s: got %q, want ~/.bashrc line 2", c.dir, got)
+		}
+		if got := versionedBy(dir); got != "" {
+			t.Errorf("%s: unexpected version warning for %s", c.dir, got)
+		}
+	}
+}
+
 func TestFolderOfOneVersion(t *testing.T) {
 	for dir, want := range map[string]string{
+		"/home/sam/.bun/1.2/bin":                           "",
+		"/home/sam/.deno/2.0/bin":                          "",
 		"/home/user1/.volta/bin":                           "",
 		"/home/user1/.volta/tools/image/node/20.0.0/bin":   "volta",
 		"/home/sam/.nvm/versions/node/v24.1.0/bin":         "nvm",

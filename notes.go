@@ -141,6 +141,8 @@ func bashClue(output string, f failing) string {
 
 // Tools that add folders to PATH from a shell startup file.
 var managers = []struct{ part, name string }{
+	{"/.bun/", "Bun"}, {"/.deno/", "Deno"},
+	{"/miniconda3/envs/", "conda"}, {"/anaconda3/envs/", "conda"}, {"/.conda/envs/", "conda"},
 	{"/.nvm/", "nvm"}, {"/.pyenv/", "pyenv"}, {"/.rbenv/", "rbenv"}, {"/.asdf/", "asdf"},
 	{"/.volta/", "volta"}, {"/mise/", "mise"}, {"/fnm", "fnm"}, {"/.sdkman/", "SDKMAN"},
 	{"/.cargo/", "Rust"}, {"/usr/local/go/", "Go"}, {"/homebrew/", "Homebrew"}, {"/linuxbrew/", "Homebrew"},
@@ -256,6 +258,9 @@ func addsFolder(lines []string, dir, home string) int {
 	loads := regexp.MustCompile(`(?i)^(?:export|eval|source|\.|\[|if|set|test)\b|^[.\[]|path|\|\s*source`)
 	m := manager(dir)
 	for i, l := range lines {
+		if m == "conda" && strings.TrimSpace(l) == "conda activate "+filepath.Base(filepath.Dir(dir)) {
+			return i + 1
+		}
 		if listed.MatchString(l) || evaluated.MatchString(l) {
 			return i + 1
 		}
@@ -342,7 +347,7 @@ func versionedBy(dir string) string {
 	for _, m := range managers {
 		if _, rest, ok := strings.Cut(dir+"/", m.part); ok {
 			switch m.name {
-			case "Homebrew", "Go", "Rust":
+			case "Homebrew", "Go", "Rust", "Bun", "Deno", "conda":
 				return ""
 			}
 			if strings.HasPrefix(rest, "_multishells/") { // fnm makes one for each terminal
