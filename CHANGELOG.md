@@ -5,9 +5,11 @@ a minor version may change how commands behave.
 
 ## Unreleased
 
-### Added
+### Improved
 - Show startup file and line hints for Bun, Deno and conda environment folders
   missing from PATH, without treating numbered environments as tool versions.
+
+### Added
 - `whynot` now records, compares, and tests stack (`-s`), address-space (`-v`),
   file-size (`-f`), process (`-u`), and core-file (`-c`) resource limits
   (by @vimalsamdramathanvs).
