@@ -4,7 +4,6 @@ This project follows [Semantic Versioning](https://semver.org). Before 1.0,
 a minor version may change how commands behave.
 
 ## Unreleased
-
 ### Improved
 - Show startup file and line hints for Bun, Deno and conda environment folders
   missing from PATH, without treating numbered environments as tool versions.
