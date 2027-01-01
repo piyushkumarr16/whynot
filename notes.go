@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -157,7 +158,7 @@ func manager(dir string) string {
 	return ""
 }
 
-// startupFiles lists the files that a terminal with this shell reads, in order.
+// startupFiles lists the user startup files for this shell, in order.
 // bash and sh read only the first one of a few that they find.
 func startupFiles(shell, home string) []string {
 	switch filepath.Base(shell) {
@@ -171,7 +172,15 @@ func startupFiles(shell, home string) []string {
 	case "zsh":
 		return []string{".zshenv", ".zprofile", ".zshrc", ".zlogin"}
 	case "fish":
-		return []string{".config/fish/config.fish"}
+		const dir = ".config/fish/conf.d"
+		var files []string
+		entries, _ := os.ReadDir(filepath.Join(home, dir)) // ReadDir sorts by name.
+		for _, entry := range entries {
+			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".fish") {
+				files = append(files, filepath.Join(dir, entry.Name()))
+			}
+		}
+		return append(files, ".config/fish/config.fish")
 	case "sh", "dash", "ash", "ksh":
 		return []string{".profile"}
 	}
@@ -321,7 +330,9 @@ func notes(causes []Factor, failure Result, good Context, place string, local bo
 		if local {
 			if at := whereSet(f, good); at != "" {
 				why := "Only a terminal loads that file."
-				if place == "ssh" {
+				if filepath.Base(good.Env["SHELL"]) == "fish" {
+					why = "Fish reads that file at startup, even without a terminal."
+				} else if place == "ssh" {
 					why = "A command over ssh does not get that far."
 				} else if strings.Contains(at, ".zshenv") {
 					why = "Only zsh loads that file."
@@ -362,9 +373,31 @@ func versionedBy(dir string) string {
 	return ""
 }
 
+var (
+	asciiCodec       = regexp.MustCompile(`UnicodeEncodeError: 'ascii' codec\b`)
+	setLocaleWarning = regexp.MustCompile(`warning: setlocale: (?:LC_[A-Z]+|LANG): cannot change locale\b`)
+)
+
+// localeErrorClue explains Python encoding failures under an ASCII locale.
+func localeErrorClue(output string) string {
+	if asciiCodec.MatchString(output) {
+		return "the locale may be ASCII (such as `C` or `POSIX`), so Python cannot write non-ASCII text. Try `LANG=C.UTF-8` on Linux, or `LANG=en_US.UTF-8` on macOS."
+	}
+	return ""
+}
+
+// localeWarningClue explains setlocale warnings. It is checked last so a
+// warning never hides a clue from the real error that follows it.
+func localeWarningClue(output string) string {
+	if setLocaleWarning.MatchString(output) {
+		return "the requested locale is not installed on this machine. Try `LC_ALL=C.UTF-8` or `unset LC_ALL` on Linux, or `LC_ALL=en_US.UTF-8` or `unset LC_ALL` on macOS (changing `LANG` alone leaves an existing `LC_ALL` override in effect), or install that locale."
+	}
+	return ""
+}
+
 // errorClue explains errors that mean the same wherever they happen.
 func errorClue(output string) string {
-	for _, f := range []func(string) string{windowsClue, sshClue, sudoClue} {
+	for _, f := range []func(string) string{windowsClue, sshClue, sudoClue, localeErrorClue, processorClue, libraryClue, dockerClue, screenClue} {
 		if s := f(output); s != "" {
 			return s
 		}
@@ -410,7 +443,7 @@ func missingProgram(output string, code int, c Context) string {
 		for i := len(all) - 1; i >= 0; i-- {
 			name, match := all[i][1], all[i][0]
 			sure := code == 127 || strings.Contains(match, "command not found") || strings.Contains(match, "Unknown command") || strings.Contains(match, "executable file not found")
-			if _, err := lookPath(name, searchPath(c.Env), c.Cwd); sure && err != nil {
+			if _, err := lookPath(name, c); sure && err != nil {
 				return name
 			}
 		}
@@ -420,7 +453,7 @@ func missingProgram(output string, code int, c Context) string {
 
 // noShebang reports whether a program is a text script with no #! line.
 func noShebang(c Context) (string, bool) {
-	if c.Script != "" || len(c.Argv) == 0 {
+	if c.Script != "" || len(c.Argv) == 0 || runtime.GOOS == "windows" { // which does not read that line
 		return "", false
 	}
 	p, err := resolve(c)
